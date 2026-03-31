@@ -58,6 +58,13 @@ interface Application {
 }
 
 const MAX_CARDS = 64;
+const WHITELIST = [
+  'Admin', '王帅', '史可欣', '刘汉文', '卫文杰', '张德昊', 
+  '王静雅', '刘骁郦', '张藉元', '孙谦', '单以盟', '周仔谏', 
+  '梁雨', '曹鸿霖', '郑炜', '钟著晖', '宋昱柯', '杨禹'
+]; // 指定用户列表
+const SYSTEM_ACCESS_CODE = 'malulab-226-auth'; // 统一访问码
+const ADMIN_ACCESS_CODE = 'zjy1231231231119'; // 管理员专用码
 
 // --- Error Handling ---
 enum OperationType {
@@ -122,6 +129,7 @@ export default function App() {
 
   // Login Form State
   const [tempName, setTempName] = useState('');
+  const [tempCode, setTempCode] = useState(''); // 临时存放访问码
 
   // Application Form State
   const [cards, setCards] = useState(1);
@@ -132,14 +140,11 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       if (u && userName) {
-        setUser(u);
-      } else if (userName) {
-        // Auto-login if name exists but not signed in
-        try {
-          const cred = await signInAnonymously(auth);
-          setUser(cred.user);
-        } catch (err) {
-          console.error("Auto-login Error:", err);
+        // 检查当前已保存的用户是否仍在白名单中
+        if (!WHITELIST.includes(userName)) {
+          handleLogout();
+        } else {
+          setUser(u);
         }
       }
       setLoading(false);
@@ -149,17 +154,31 @@ export default function App() {
 
   const handleNameLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tempName.trim()) return;
+    const name = tempName.trim();
+    
+    // 1. 校验白名单
+    if (!WHITELIST.includes(name)) {
+      setError("User not authorized. Please contact the administrator.");
+      return;
+    }
+
+    // 2. 校验访问码
+    const expectedCode = (name === 'Admin') ? ADMIN_ACCESS_CODE : SYSTEM_ACCESS_CODE;
+    if (tempCode !== expectedCode) {
+      setError("Invalid Access Code.");
+      return;
+    }
 
     setLoading(true);
+    setError(null);
     try {
       const cred = await signInAnonymously(auth);
-      localStorage.setItem('server_manager_name', tempName.trim());
-      setUserName(tempName.trim());
+      localStorage.setItem('server_manager_name', name);
+      setUserName(name);
       setUser(cred.user);
     } catch (err) {
       console.error("Login Error:", err);
-      setError("Failed to sign in. Please ensure Anonymous Auth is enabled in Firebase Console.");
+      setError("Connection failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -367,7 +386,7 @@ export default function App() {
             <Cpu className="w-8 h-8 text-blue-600" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 mb-2 text-center">GPU Resource Manager</h1>
-          <p className="text-slate-500 mb-8 text-center">Enter your name to start managing server resources.</p>
+          <p className="text-slate-500 mb-8 text-center">Enter your authorized name and access code to start managing server resources.</p>
           
           <form onSubmit={handleNameLogin} className="space-y-4">
             <div>
@@ -377,11 +396,26 @@ export default function App() {
                   type="text" 
                   value={tempName}
                   onChange={(e) => setTempName(e.target.value)}
-                  placeholder="e.g. Eric Zhang"
+                  placeholder="Authorized Name"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
                   required
                 />
                 <UserIcon className="absolute right-4 top-3.5 w-5 h-5 text-slate-400" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">Access Code</label>
+              <div className="relative">
+                <input 
+                  type="password" 
+                  value={tempCode}
+                  onChange={(e) => setTempCode(e.target.value)}
+                  placeholder="Enter system code"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
+                  required
+                />
+                <Clock className="absolute right-4 top-3.5 w-5 h-5 text-slate-400" />
               </div>
             </div>
 
