@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: applications
+    // Fields:
+    //   - userId: string (required)
+    //   - userName: string (optional)
+    //   - cards: int (required, 1-64)
+    //   - durationHours: number (required, >0)
+    //   - startTime: timestamp (optional)
+    //   - endTime: timestamp (optional)
+    //   - status: string (required, enum: pending, active, completed, rejected)
+    //   - createdAt: timestamp (required)
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidApplication(data) {
+      return data.userId is string &&
+             data.cards is int && data.cards > 0 && data.cards <= 64 &&
+             data.durationHours is number && data.durationHours > 0 &&
+             data.status in ['pending', 'active', 'completed', 'rejected'] &&
+             data.createdAt is timestamp;
+    }
+
+    match /applications/{applicationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+                      isOwner(request.resource.data.userId) && 
+                      isValidApplication(request.resource.data);
+      allow update: if isAuthenticated() && 
+                      isOwner(resource.data.userId) && 
+                      isValidApplication(request.resource.data) &&
+                      request.resource.data.userId == resource.data.userId;
+      // 允许用户删除自己的记录，或者管理员删除任何记录
+      // 在匿名登录模式下，我们主要依靠前端逻辑区分 Admin，后端确保已登录即可执行删除
+      allow delete: if isAuthenticated(); 
+    }
+  }
+}

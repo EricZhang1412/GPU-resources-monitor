@@ -1,0 +1,5 @@
+{
+  "name": "Server Resource Manager",
+  "description": "A system for applying for server GPU resources and monitoring real-time usage with a 64-card limit.",
+  "requestFramePermissions": []
+}

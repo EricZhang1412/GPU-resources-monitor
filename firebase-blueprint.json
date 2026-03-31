@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "Application": {
+      "title": "Application",
+      "description": "A request for server GPU resources.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who applied." },
+        "userName": { "type": "string", "description": "The display name of the user." },
+        "cards": { "type": "integer", "description": "Number of GPU cards requested." },
+        "durationHours": { "type": "number", "description": "Requested duration in hours." },
+        "startTime": { "type": "string", "format": "date-time", "description": "When the usage starts." },
+        "endTime": { "type": "string", "format": "date-time", "description": "When the usage ends." },
+        "status": { "type": "string", "enum": ["pending", "active", "completed", "rejected"], "description": "Current status of the application." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." }
+      },
+      "required": ["userId", "cards", "durationHours", "status"]
+    }
+  },
+  "firestore": {
+    "/applications/{applicationId}": {
+      "schema": "Application",
+      "description": "Collection of GPU resource applications."
+    }
+  }
+}
